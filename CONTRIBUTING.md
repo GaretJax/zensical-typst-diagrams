@@ -14,6 +14,15 @@ runtime, and runs the renderer, live preview and strict documentation checks.
 Use `make docs` to build the site locally in `.artifacts/docs/site/`. The
 site serves as the example project; put generic Typst examples in `diagrams/`.
 
+The [GitHub Pages site](https://garetjax.github.io/zensical-typst-diagrams/)
+publishes the tested Zensical output from `main`, independently of package
+releases. PRs and manual CI runs build the site but never publish it. In the
+repository settings, Pages uses **GitHub Actions** as its source, and the
+`github-pages` environment admits only `main`. The deploy job checks the
+public URL before publishing the site; `zensical.toml` uses that same URL for
+canonical links and the sitemap. To retry a failed deployment, rerun CI for
+the current `main` push. Older revisions are not redeployed.
+
 ## Development policy
 
 Use topic branches and PRs with Conventional Commit messages. Follow the

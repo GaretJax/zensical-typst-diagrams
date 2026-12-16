@@ -8,6 +8,12 @@ changes:
   release:
     tests: full
 publications:
+  documentation:
+    action: deploy
+    destination: GitHub Pages
+    triggers:
+      - push: main
+        revisions: head
   package:
     action: release
     destination: PyPI

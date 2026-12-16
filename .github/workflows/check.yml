@@ -64,6 +64,11 @@ jobs:
             .artifacts/docs/site/
           include-hidden-files: true
           if-no-files-found: error
+      # actions/upload-pages-artifact v5.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # yamllint disable-line rule:line-length
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
+        with:
+          path: .artifacts/docs/site
 
   required:
     name: CI passed
@@ -74,3 +79,42 @@ jobs:
       RESULT: ${{ needs.check.result }}
     steps:
       - run: test "$RESULT" = success
+
+  deploy-docs:
+    name: Deploy docs to GitHub Pages
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: required
+    runs-on: ubuntu-latest
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Verify current revision and public destination
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repository="repos/$GITHUB_REPOSITORY"
+          head=$(gh api "$repository/git/ref/heads/main" --jq .object.sha)
+          if [ "$GITHUB_SHA" != "$head" ]; then
+            echo '::notice::main has advanced; skipping this older deployment.'
+            exit 0
+          fi
+          url=$(gh api "$repository/pages" --jq .html_url)
+          expected='https://garetjax.github.io/zensical-typst-diagrams/'
+          if [ "$url" != "$expected" ]; then
+            echo "::error::GitHub Pages reports $url; expected $expected."
+            exit 1
+          fi
+          echo 'deploy=true' >> "$GITHUB_OUTPUT"
+      # actions/deploy-pages v5.0.1
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+        if: steps.target.outputs.deploy == 'true'
+        id: deploy
