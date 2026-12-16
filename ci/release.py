@@ -10,6 +10,7 @@ import tarfile
 import zipfile
 from email import message_from_bytes
 from pathlib import Path
+from time import sleep
 
 CHANGELOG = Path("CHANGELOG.md")
 PLAN = Path(".release.json")
@@ -175,6 +176,34 @@ def verify():
     return plan["version"], notes
 
 
+def verify_merged_pr(repository, commit):
+    """Require the pushed commit to be the result of merging our release PR."""
+    endpoint = f"repos/{repository}/commits/{commit}/pulls"
+    # The push can arrive before the PR association appears in the API.
+    for delay in (0, 2, 4, 8, 16):
+        if delay:
+            sleep(delay)
+        try:
+            pages = json.loads(
+                subprocess.check_output(
+                    ["gh", "api", "--paginate", "--slurp", endpoint], text=True
+                )
+            )
+        except json.JSONDecodeError as exc:
+            raise ValueError("GitHub returned invalid JSON for the release PR") from exc
+        for page in pages:
+            for pr in page:
+                if (
+                    pr["merged_at"]
+                    and pr["merge_commit_sha"] == commit
+                    and pr["base"]["ref"] == "main"
+                    and pr["head"]["ref"] == "release/next"
+                    and (pr["head"]["repo"] or {}).get("full_name") == repository
+                ):
+                    return
+    raise ValueError(f"No merged {repository}:release/next PR for commit {commit}")
+
+
 def local_tag(version):
     tag = f"v{stable(version)}"
     current = ref(f"refs/tags/{tag}")
@@ -223,6 +252,7 @@ def main():
     draft.add_argument("--draft-ref", default="refs/remotes/origin/release/next")
     verify_command = commands.add_parser("verify")
     verify_command.add_argument("--notes", type=Path, required=True)
+    verify_command.add_argument("--merged-in", metavar="OWNER/REPO")
     tag = commands.add_parser("local-tag")
     tag.add_argument("version")
     artifacts = commands.add_parser("artifacts")
@@ -236,6 +266,8 @@ def main():
                 print(version)
         elif args.command == "verify":
             version, notes = verify()
+            if args.merged_in:
+                verify_merged_pr(args.merged_in, git("rev-parse", "HEAD"))
             args.notes.write_text(notes)
             print(version)
         elif args.command == "local-tag":
