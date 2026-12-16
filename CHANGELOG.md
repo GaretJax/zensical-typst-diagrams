@@ -2,9 +2,7 @@
 
 <!-- release-notes -->
 
-## Unreleased
-
-### Initial release (0.1.0)
+## v0.1.0
 
 - Render inline Typst fences and file-backed Typst or CeTZ diagrams when
   building or previewing a Zensical site, without modifying the source pages.
