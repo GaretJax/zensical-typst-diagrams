@@ -29,7 +29,8 @@ class Exports(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(prefix="Typst check ")
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name) / "project"
+        # macOS exposes its temporary directory through a symlink.
+        self.root = Path(tmp.name).resolve() / "project"
         self.root.mkdir()
         self.cache = self.root / "cache"
         self.engine = Renderer(self.root, self.runtime, self.cache)
