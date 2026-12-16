@@ -1,0 +1,15 @@
+[project]
+site_name = "Zensical Typst Diagrams"
+site_description = "Render Typst diagrams in Zensical."
+site_dir = ".artifacts/docs/site"
+repo_url = "https://github.com/GaretJax/zensical-typst-diagrams"
+edit_uri = "edit/main/docs/"
+nav = [
+  { "Getting started" = "index.md" },
+  { "Authoring diagrams" = "guides/authoring.md" },
+  { "Output formats" = "guides/formats.md" },
+  { "Runtime and CI" = "guides/runtime.md" },
+]
+
+[project.extra.typst]
+preamble = "diagrams/preamble.typ"

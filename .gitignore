@@ -1,0 +1,9 @@
+.venv/
+.zensical-typst-diagrams-*.toml
+.artifacts/
+.cache/
+.ruff_cache/
+dist/
+build/
+__pycache__/
+*.py[cod]

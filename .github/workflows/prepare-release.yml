@@ -1,0 +1,70 @@
+name: Prepare release PR
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['.release.json', 'CHANGELOG.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+
+jobs:
+  propose:
+    if: github.ref == 'refs/heads/main' && vars.RELEASE_APP_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      # astral-sh/setup-uv v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: '0.9.7'
+          require-checksums: true
+          python-version: '3.14'
+      - name: Prepare candidate
+        id: proposal
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f .release.json ]; then
+            previous=$(python3 -c \
+              'import json; print(json.load(open(".release.json"))["version"])')
+            gh release view "v$previous" --repo "$GITHUB_REPOSITORY" >/dev/null
+          fi
+          version=$(uv run --locked --only-group release \
+            python ci/release.py prepare)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      # actions/create-github-app-token v3.4.0
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # yamllint disable-line rule:line-length
+        if: steps.proposal.outputs.version != ''
+        id: app-token
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      # peter-evans/create-pull-request v8.1.4
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # yamllint disable-line rule:line-length
+        if: steps.proposal.outputs.version != ''
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          branch: release/next
+          base: main
+          sign-commits: true
+          add-paths: |
+            .release.json
+            CHANGELOG.md
+          commit-message: >-
+            chore(release): v${{ steps.proposal.outputs.version }}
+          title: 'Release v${{ steps.proposal.outputs.version }}'
+          body: |
+            Review the version and changelog. Merging this PR is the release
+            decision: it builds and checks the release, and publishes it to
+            PyPI and GitHub Releases if publishing is enabled.

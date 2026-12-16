@@ -1,0 +1,60 @@
+[build-system]
+requires = ["hatchling>=1.29,<2", "hatch-vcs>=0.5,<1"]
+build-backend = "hatchling.build"
+
+[project]
+name = "zensical-typst-diagrams"
+dynamic = ["version"]
+description = "Render Typst diagrams in Zensical"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "GaretJax" }]
+keywords = ["zensical", "typst", "cetz", "diagrams", "documentation"]
+dependencies = [
+    "markdown-it-py>=3,<5",
+    "pillow>=11.3,<14",
+    "pypdf>=6,<8",
+    "tomli-w>=1.2,<2",
+    "zensical>=0.1.6,<0.2",
+]
+
+[project.urls]
+Repository = "https://github.com/GaretJax/zensical-typst-diagrams"
+Issues = "https://github.com/GaretJax/zensical-typst-diagrams/issues"
+Changelog = "https://github.com/GaretJax/zensical-typst-diagrams/blob/main/CHANGELOG.md"
+
+[project.scripts]
+zensical-typst-diagrams = "zensical_typst_diagrams.cli:main"
+
+[dependency-groups]
+dev = ["ruff>=0.14,<1"]
+release = ["python-semantic-release==10.7.0"]
+
+[tool.hatch.version]
+source = "vcs"
+tag-pattern = '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$'
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/zensical_typst_diagrams"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/LICENSE", "/README.md", "/CHANGELOG.md"]
+
+[tool.semantic_release]
+tag_format = "v{version}"
+allow_zero_version = true
+major_on_zero = false
+commit_parser = "conventional"
+
+[tool.semantic_release.changelog]
+mode = "update"
+insertion_flag = "<!-- release-notes -->"
+exclude_commit_patterns = ['^(chore|ci|test|build|refactor|style)(\(|:)']
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.ruff.lint]
+extend-select = ["I"]

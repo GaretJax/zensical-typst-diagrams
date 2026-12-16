@@ -1,0 +1,24 @@
+schema: 1
+profile: emerging
+versioning: semver
+changes:
+  breaking:
+    compatibility: migration
+    review: independent
+  release:
+    tests: full
+publications:
+  package:
+    action: release
+    destination: PyPI
+    notes: project
+    triggers:
+      - merge: main
+        pr: release
+  release-notes:
+    action: release
+    destination: GitHub Releases
+    notes: project
+    triggers:
+      - merge: main
+        pr: release
