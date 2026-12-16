@@ -12,8 +12,8 @@ publications:
     action: deploy
     destination: GitHub Pages
     triggers:
-      - push: main
-        revisions: head
+      - merge: main
+        pr: release
   package:
     action: release
     destination: PyPI
