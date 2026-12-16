@@ -24,8 +24,12 @@ links and the sitemap.
 
 ## Development policy
 
-Use topic branches and PRs with Conventional Commit messages. Follow the
-root [`.development.yaml`](.development.yaml) and the
+Use topic branches and Conventional Commits. Give PRs a conventional title,
+such as `fix(svg): preserve text alignment`. CI checks it, and GitHub uses it
+as the default merge commit subject. Keep that subject when merging. Release
+PRs are titled `chore(release): vX.Y.Z`.
+
+Follow the root [`.development.yaml`](.development.yaml) and the
 [Development skill](https://github.com/GaretJax/agent-skills/tree/881e1e258a6ca0f5e7ceaef1314a5f8915b37cf6/skills/development).
 Point your agent at the skill's `SKILL.md` or install the whole skill directory
 in your agent's skill search path. You can inspect the project policy without
