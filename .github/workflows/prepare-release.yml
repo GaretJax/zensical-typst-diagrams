@@ -113,7 +113,7 @@ jobs:
             CHANGELOG.md
           commit-message: >-
             chore(release): v${{ needs.propose.outputs.version }}
-          title: 'Release v${{ needs.propose.outputs.version }}'
+          title: 'chore(release): v${{ needs.propose.outputs.version }}'
           body: |
             Review the version and changelog. Merging this PR is the release
             decision: if publishing is enabled, it builds and checks the

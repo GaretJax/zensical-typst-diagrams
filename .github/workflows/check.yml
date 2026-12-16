@@ -1,6 +1,7 @@
 name: Typst integration
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
   workflow_dispatch:
@@ -9,6 +10,23 @@ permissions:
   contents: read
 
 jobs:
+  pr-title:
+    name: Conventional PR title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      PR_TITLE: ${{ github.event.pull_request.title }}
+    steps:
+      - name: Check the merge commit subject
+        shell: bash
+        run: |
+          types='build|chore|ci|docs|feat|fix|perf|refactor|style|test'
+          pattern="^($types)(\([^()[:space:]]+\))?!?: [^[:space:]].*$"
+          if ! [[ "$PR_TITLE" =~ $pattern ]]; then
+            echo '::error::Use a title such as "docs: update the guide".'
+            exit 1
+          fi
+
   check:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
     strategy:
@@ -68,9 +86,14 @@ jobs:
   required:
     name: CI passed
     runs-on: ubuntu-latest
-    needs: check
+    needs: [check, pr-title]
     if: always()
     env:
-      RESULT: ${{ needs.check.result }}
+      CHECK_RESULT: ${{ needs.check.result }}
+      TITLE_RESULT: ${{ needs.pr-title.result }}
     steps:
-      - run: test "$RESULT" = success
+      - run: |
+          test "$CHECK_RESULT" = success
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            test "$TITLE_RESULT" = success
+          fi
