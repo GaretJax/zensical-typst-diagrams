@@ -1,8 +1,8 @@
 name: Package release
 on:
-  pull_request:
-    types: [closed]
+  push:
     branches: [main]
+    paths: ['.release.json']
   workflow_dispatch:
     inputs:
       version:
@@ -20,13 +20,11 @@ concurrency:
 
 jobs:
   build:
-    if: >-
-      (github.event_name == 'workflow_dispatch'
-      && github.ref == 'refs/heads/main')
-      || (github.event.pull_request.merged
-      && github.event.pull_request.head.ref == 'release/next'
-      && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     env:
       ZENSICAL_TYPST_DIAGRAMS_CACHE: ${{ github.workspace }}/.artifacts/archives
     outputs:
@@ -35,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       # astral-sh/setup-uv v10.4.2
@@ -53,12 +51,14 @@ jobs:
       - name: Verify candidate and create build-local tag
         id: candidate
         env:
+          GH_TOKEN: ${{ github.token }}
           REHEARSAL_VERSION: ${{ inputs.version }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
             version="$REHEARSAL_VERSION"
           else
             version=$(python3 ci/release.py verify \
+              --merged-in "$GITHUB_REPOSITORY" \
               --notes "$RUNNER_TEMP/release-notes.md")
           fi
           python3 ci/release.py local-tag "$version"
@@ -79,7 +79,7 @@ jobs:
           if-no-files-found: error
       # actions/upload-artifact v7.0.2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'push'
         with:
           name: release-notes
           path: ${{ runner.temp }}/release-notes.md
@@ -92,7 +92,7 @@ jobs:
 
   tag:
     if: >-
-      github.event_name == 'pull_request' && vars.PYPI_PUBLISH_ENABLED == 'true'
+      github.event_name == 'push' && vars.PYPI_PUBLISH_ENABLED == 'true'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -150,7 +150,7 @@ jobs:
 
   deploy-docs:
     name: Deploy released docs to GitHub Pages
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'push'
     needs: [build, notes]
     runs-on: ubuntu-latest
     concurrency:

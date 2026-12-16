@@ -124,12 +124,17 @@ stops rather than replacing edits to the changelog. If `main` advances, save
 those edits and refresh the proposal from the new base before reapplying
 them. Don't manually edit `.release.json`.
 
-Merging the release PR is the publishing action. The workflow validates the
-reviewed plan against the exact merge commit, builds and tests the tagged
-version, records that tag, publishes those same distributions via PyPI
-Trusted Publishing, publishes the reviewed GitHub release notes, and then
-deploys that revision's built documentation to GitHub Pages. Ordinary PRs,
-pushes and manual rehearsals do not publish a package or deploy the site.
+Merging the release PR is the publishing action. The release workflow starts
+on the resulting push to `main` that changes `.release.json`. It checks
+GitHub for a same-repository `release/next` PR merged at that exact commit
+and verifies the reviewed plan against it. Running on `main` rather than
+the PR ref keeps the PyPI and Pages environments restricted to `main`.
+
+The workflow builds and tests the tagged version, records that tag, publishes
+the same distributions via PyPI Trusted Publishing, publishes the reviewed
+GitHub release notes, and deploys that revision's built documentation to
+GitHub Pages. Ordinary merges and manual rehearsals never publish a package
+or deploy the site.
 
 For a partial failure, inspect the tag, PyPI, GitHub Releases and GitHub
 Pages before retrying. Retry only unfinished jobs. If PyPI already has the

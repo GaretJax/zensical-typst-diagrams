@@ -1,10 +1,14 @@
 """Exercise the release verifier using disposable Git histories."""
 
+import json
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+from release import verify_merged_pr
 
 SCRIPT = Path(__file__).with_name("release.py")
 
@@ -98,6 +102,61 @@ class ReleaseCandidate(unittest.TestCase):
                 result = self.invoke("local-tag", version)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(message, result.stderr)
-                self.assertEqual(
-                    self.git("rev-parse", "v0.1.0").stdout.strip(), self.base
-                )
+            self.assertEqual(self.git("rev-parse", "v0.1.0").stdout.strip(), self.base)
+
+
+class MergedReleasePullRequest(unittest.TestCase):
+    repository = "GaretJax/zensical-typst-diagrams"
+    commit = "a" * 40
+
+    def setUp(self):
+        self.pr = {
+            "merged_at": "2026-01-01T00:00:00Z",
+            "merge_commit_sha": self.commit,
+            "base": {"ref": "main"},
+            "head": {"ref": "release/next", "repo": {"full_name": self.repository}},
+        }
+
+    def test_waits_for_a_matching_release_pr_across_pages(self):
+        ordinary = {**self.pr, "head": {**self.pr["head"], "ref": "feature/next"}}
+        with (
+            patch(
+                "release.subprocess.check_output",
+                side_effect=[json.dumps([[]]), json.dumps([[ordinary], [self.pr]])],
+            ) as query,
+            patch("release.sleep") as wait,
+        ):
+            verify_merged_pr(self.repository, self.commit)
+        self.assertEqual(query.call_count, 2)
+        query.assert_called_with(
+            [
+                "gh",
+                "api",
+                "--paginate",
+                "--slurp",
+                f"repos/{self.repository}/commits/{self.commit}/pulls",
+            ],
+            text=True,
+        )
+        wait.assert_called_once_with(2)
+
+    def test_rejects_prs_that_do_not_identify_the_release_merge(self):
+        head = self.pr["head"]
+        for overrides in [
+            {"merged_at": None},
+            {"merge_commit_sha": "b" * 40},
+            {"base": {"ref": "maintenance"}},
+            {"head": {**head, "ref": "feature/next"}},
+            {"head": {**head, "repo": {"full_name": "contributor/fork"}}},
+            {"head": {**head, "repo": None}},
+        ]:
+            with (
+                self.subTest(overrides=overrides),
+                patch(
+                    "release.subprocess.check_output",
+                    return_value=json.dumps([[{**self.pr, **overrides}]]),
+                ),
+                patch("release.sleep"),
+                self.assertRaisesRegex(ValueError, "No merged .+:release/next PR"),
+            ):
+                verify_merged_pr(self.repository, self.commit)
