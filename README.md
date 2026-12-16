@@ -41,8 +41,8 @@ uv run --group docs zensical-typst-diagrams serve
 
 ## Documentation and examples
 
-This repository is also a Zensical docset. Run `make docs` to generate it
-locally or `make serve` to preview it with live reload.
+Browse the [live docs and diagram examples][site], or run `make docs` to build
+locally and `make serve` to preview the site with live reload.
 
 - [Getting started](docs/index.md) and [authoring diagrams](docs/guides/authoring.md)
 - [Format examples and standalone exports](docs/guides/formats.md)
@@ -50,3 +50,5 @@ locally or `make serve` to preview it with live reload.
 - [Contributing](CONTRIBUTING.md) and [Changelog](CHANGELOG.md)
 
 [MIT license](LICENSE).
+
+[site]: https://garetjax.github.io/zensical-typst-diagrams/

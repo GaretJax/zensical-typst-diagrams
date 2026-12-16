@@ -21,6 +21,7 @@ dependencies = [
 ]
 
 [project.urls]
+Documentation = "https://garetjax.github.io/zensical-typst-diagrams/"
 Repository = "https://github.com/GaretJax/zensical-typst-diagrams"
 Issues = "https://github.com/GaretJax/zensical-typst-diagrams/issues"
 Changelog = "https://github.com/GaretJax/zensical-typst-diagrams/blob/main/CHANGELOG.md"

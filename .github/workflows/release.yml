@@ -84,6 +84,11 @@ jobs:
           name: release-notes
           path: ${{ runner.temp }}/release-notes.md
           if-no-files-found: error
+      # actions/upload-pages-artifact v5.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # yamllint disable-line rule:line-length
+        with:
+          path: .artifacts/docs/site
+          retention-days: 14
 
   tag:
     if: >-
@@ -142,3 +147,43 @@ jobs:
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --title "v$VERSION" --notes-file release-notes.md
+
+  deploy-docs:
+    name: Deploy released docs to GitHub Pages
+    if: github.event_name == 'pull_request'
+    needs: [build, notes]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Verify latest release and public destination
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          repository="repos/$GITHUB_REPOSITORY"
+          latest=$(gh api "$repository/releases/latest" --jq .tag_name)
+          if [ "v$VERSION" != "$latest" ]; then
+            echo '::notice::Skipping deployment for a superseded release.'
+            exit 0
+          fi
+          url=$(gh api "$repository/pages" --jq .html_url)
+          expected='https://garetjax.github.io/zensical-typst-diagrams/'
+          if [ "$url" != "$expected" ]; then
+            echo "::error::GitHub Pages reports $url; expected $expected."
+            exit 1
+          fi
+          echo 'deploy=true' >> "$GITHUB_OUTPUT"
+      # actions/deploy-pages v5.0.1
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+        if: steps.target.outputs.deploy == 'true'
+        id: deploy

@@ -14,6 +14,14 @@ runtime, and runs the renderer, live preview and strict documentation checks.
 Use `make docs` to build the site locally in `.artifacts/docs/site/`. The
 site serves as the example project; put generic Typst examples in `diagrams/`.
 
+The [GitHub Pages site](https://garetjax.github.io/zensical-typst-diagrams/)
+shows the documentation for the latest published release. Ordinary merges
+and manual rehearsals build the site but never deploy it. Pages uses
+**GitHub Actions** as its source, and the `github-pages` environment admits
+only `main`. The deploy job checks the release tag and the public URL
+before publishing the site; `zensical.toml` uses the same URL for canonical
+links and the sitemap.
+
 ## Development policy
 
 Use topic branches and PRs with Conventional Commit messages. Follow the
@@ -92,13 +100,14 @@ if it is shallow). Building an unpacked source distribution does not need Git.
 | --- | --- |
 | CI, rehearsal, and proposal generation | The repository's temporary `GITHUB_TOKEN` with `contents: read`. Python Semantic Release writes a proposal artifact containing only the changelog and release metadata; it gets no app key or PyPI credential. |
 | Open or update the release PR | The `main`-only `release-pr` environment makes the app key available to the token action in this job. GitHub exchanges an app-signed JWT for a short-lived installation token scoped to this repository. The PR action uses that token for `release/next` and its PR, so normal PR checks run. |
-| Merge | The maintainer merges after CI. The app has no bypass of the `main` update restriction. Its Contents permission is repository-scoped, not branch-scoped; it can write other unprotected refs. A tag push alone never starts a release. |
+| Merge | The workflow does not auto-merge. The app's Contents permission is repository-scoped and allows merging PRs that satisfy branch protection. A tag push alone never starts a release. |
 | Tag and hosted notes | Separate release jobs get `GITHUB_TOKEN` with `contents: write` to create the tested tag and the GitHub Release. They do not use the app key. |
-| Publish to PyPI | Only the publish job has `id-token: write` and uses the `main`-only `pypi` environment. PyPI checks GitHub's OIDC identity and exchanges it for a short-lived upload token. There is no stored PyPI API token. |
+| Publish to PyPI | The PyPI job has `id-token: write` and uses the `main`-only `pypi` environment. PyPI checks GitHub's OIDC identity and exchanges it for a short-lived upload token. There is no stored PyPI API token. |
+| Deploy to GitHub Pages | A separate job gets `pages: write` and `id-token: write` in the `main`-only `github-pages` environment. It does not use the app key or the PyPI environment. |
 
 Repository or environment administrators can replace secrets and change
 workflow policy, but GitHub does not display stored secret values. Normal
-PR checks do not use either protected environment.
+PR checks do not use any of these protected environments.
 
 ### Prepare and merge a release PR
 
@@ -118,10 +127,12 @@ them. Don't manually edit `.release.json`.
 Merging the release PR is the publishing action. The workflow validates the
 reviewed plan against the exact merge commit, builds and tests the tagged
 version, records that tag, publishes those same distributions via PyPI
-Trusted Publishing, and then publishes the reviewed GitHub release notes.
-Ordinary PRs, pushes and manual rehearsal never publish to PyPI.
+Trusted Publishing, publishes the reviewed GitHub release notes, and then
+deploys that revision's built documentation to GitHub Pages. Ordinary PRs,
+pushes and manual rehearsals do not publish a package or deploy the site.
 
-For a partial failure, inspect the tag, PyPI and GitHub Releases before
-retrying. Retry only the unfinished jobs. If PyPI already has the files,
-verify them and complete only the missing GitHub Release with the reviewed
-notes; don't move the tag or re-upload an existing version.
+For a partial failure, inspect the tag, PyPI, GitHub Releases and GitHub
+Pages before retrying. Retry only unfinished jobs. If PyPI already has the
+files, verify them; don't move the tag or re-upload an existing version.
+If only the site deployment failed, rerun that job while the Pages artifact
+is available. A superseded release will not overwrite the current site.

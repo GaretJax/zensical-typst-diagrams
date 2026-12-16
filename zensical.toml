@@ -1,6 +1,7 @@
 [project]
 site_name = "Zensical Typst Diagrams"
 site_description = "Render Typst diagrams in Zensical."
+site_url = "https://garetjax.github.io/zensical-typst-diagrams/"
 site_dir = ".artifacts/docs/site"
 repo_url = "https://github.com/GaretJax/zensical-typst-diagrams"
 edit_uri = "edit/main/docs/"

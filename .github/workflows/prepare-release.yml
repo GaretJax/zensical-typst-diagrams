@@ -116,5 +116,6 @@ jobs:
           title: 'Release v${{ needs.propose.outputs.version }}'
           body: |
             Review the version and changelog. Merging this PR is the release
-            decision: it builds and checks the release, and publishes it to
-            PyPI and GitHub Releases if publishing is enabled.
+            decision: if publishing is enabled, it builds and checks the
+            release, publishes it to PyPI and GitHub Releases, and then
+            deploys that release's documentation to GitHub Pages.
