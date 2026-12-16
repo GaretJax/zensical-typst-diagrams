@@ -32,7 +32,8 @@ class Site(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(prefix="test docset ")
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name) / "project"
+        # Match the canonical paths returned by project dependency discovery.
+        self.root = Path(tmp.name).resolve() / "project"
         self.config = self.root / "zensical.toml"
         self.page = self.root / "docs/index.md"
         self.page.parent.mkdir(parents=True)
