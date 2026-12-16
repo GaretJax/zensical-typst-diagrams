@@ -48,12 +48,28 @@ if it is shallow). Building an unpacked source distribution does not need Git.
 
 ### One-time repository setup
 
-1. Install a repository-scoped GitHub App with **Contents: read/write** and
-   **Pull requests: read/write**. Set `RELEASE_APP_CLIENT_ID` as a repository
-   variable and `RELEASE_APP_PRIVATE_KEY` as an Actions secret. The app's
-   token lets PR events start normal CI. Without it, automated PR preparation
-   is skipped; a maintainer can run the prepare command below on a clean
-   checkout of `main` and open `release/next` with the two generated files.
+1. [Register a private GitHub App](https://github.com/settings/apps/new) under
+   `GaretJax`. Choose **Only on this account**, disable webhooks, and leave
+   user authorization and callback URLs unset. Grant **Contents: read/write**
+   and **Pull requests: read/write**, plus GitHub's required read-only
+   metadata permission. Do not grant Workflows, Actions secrets, or
+   Administration access. Install it on **only** this repository.
+   Generate a private key in the app settings. Store it as the Actions
+   environment secret `RELEASE_APP_PRIVATE_KEY` in **`release-pr`**, not as a
+   repository-wide secret. Store the non-secret Client ID as the repository
+   variable `RELEASE_APP_CLIENT_ID`. For example, using the downloaded PEM:
+
+   ```sh
+   gh secret set RELEASE_APP_PRIVATE_KEY --repo GaretJax/zensical-typst-diagrams \
+     --env release-pr < /path/to/app.private-key.pem
+   gh variable set RELEASE_APP_CLIENT_ID --repo GaretJax/zensical-typst-diagrams \
+     --body 'YOUR_CLIENT_ID'
+   ```
+
+   Keep the PEM out of Git, chat and workflow logs. Revoke an old key in the
+   app settings after a successful rotation. Without the app, a maintainer
+   can use the local prepare command below and open `release/next` with the
+   two generated files.
 2. Create a GitHub Actions environment named `pypi`, restricted to `main`.
    Add a [pending PyPI Trusted Publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/):
    project `zensical-typst-diagrams`, owner `GaretJax`, repository
@@ -70,16 +86,34 @@ if it is shallow). Building an unpacked source distribution does not need Git.
    `PYPI_PUBLISH_ENABLED` to `true`. Leave it unset to keep publishing disabled.
    The required CI check should block release PR merges while it is disabled.
 
+### Credentials and permissions
+
+| Step | Credential and scope |
+| --- | --- |
+| CI, rehearsal, and proposal generation | The repository's temporary `GITHUB_TOKEN` with `contents: read`. Python Semantic Release writes a proposal artifact containing only the changelog and release metadata; it gets no app key or PyPI credential. |
+| Open or update the release PR | The `main`-only `release-pr` environment makes the app key available to the token action in this job. GitHub exchanges an app-signed JWT for a short-lived installation token scoped to this repository. The PR action uses that token for `release/next` and its PR, so normal PR checks run. |
+| Merge | The maintainer merges after CI. The app has no bypass of the `main` update restriction. Its Contents permission is repository-scoped, not branch-scoped; it can write other unprotected refs. A tag push alone never starts a release. |
+| Tag and hosted notes | Separate release jobs get `GITHUB_TOKEN` with `contents: write` to create the tested tag and the GitHub Release. They do not use the app key. |
+| Publish to PyPI | Only the publish job has `id-token: write` and uses the `main`-only `pypi` environment. PyPI checks GitHub's OIDC identity and exchanges it for a short-lived upload token. There is no stored PyPI API token. |
+
+Repository or environment administrators can replace secrets and change
+workflow policy, but GitHub does not display stored secret values. Normal
+PR checks do not use either protected environment.
+
 ### Prepare and merge a release PR
 
 The [Prepare release PR workflow](.github/workflows/prepare-release.yml) runs
-Python Semantic Release on pushes to `main` or on manual dispatch. For local
-preparation, run `uv run --locked --only-group release python ci/release.py
-prepare`. The release branch is `release/next`; its PR changes only
-`CHANGELOG.md` and `.release.json`. Review the version and edit the notes as
-needed. The bot stops rather than replacing edits to the changelog. If `main`
-advances, save those edits and refresh the proposal from the new base before
-reapplying them. Don't manually edit `.release.json`.
+Python Semantic Release on pushes to `main` or on manual dispatch. A manual
+run defaults to generating the proposal only. After the app is installed,
+use `gh workflow run prepare-release.yml --ref main -f draft_only=false` to
+open or update the PR. For local preparation, run
+`uv run --locked --only-group release python ci/release.py prepare`.
+
+The release branch is `release/next`; its PR changes only `CHANGELOG.md` and
+`.release.json`. Review the version and edit the notes as needed. The bot
+stops rather than replacing edits to the changelog. If `main` advances, save
+those edits and refresh the proposal from the new base before reapplying
+them. Don't manually edit `.release.json`.
 
 Merging the release PR is the publishing action. The workflow validates the
 reviewed plan against the exact merge commit, builds and tests the tagged
